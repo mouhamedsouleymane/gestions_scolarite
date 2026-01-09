@@ -2,23 +2,25 @@
 
 namespace Database\Seeders;
 
-use Illuminate\Database\Seeder;
 use App\Models\Filiere;
+use Illuminate\Database\Seeder;
 
 class FiliereSeeder extends Seeder
 {
-    public function run()
+    public function run(): void
     {
         $filieres = [
-            'Informatique',
-            'Gestion',
-            'Comptabilité',
-            'Marketing',
-            'Ressources Humaines'
+            ['nom' => 'Informatique'],
+            ['nom' => 'Gestion'],
+            ['nom' => 'Comptabilité'],
+            ['nom' => 'Marketing'],
+            ['nom' => 'Ressources Humaines'],
+            ['nom' => 'Logistique'],
+            ['nom' => 'Commerce International'],
         ];
 
         foreach ($filieres as $filiere) {
-            Filiere::firstOrCreate(['nom' => $filiere]);
+            Filiere::create($filiere);
         }
     }
 }

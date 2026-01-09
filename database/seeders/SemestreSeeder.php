@@ -2,14 +2,20 @@
 
 namespace Database\Seeders;
 
-use Illuminate\Database\Seeder;
 use App\Models\Semestre;
+use Illuminate\Database\Seeder;
 
 class SemestreSeeder extends Seeder
 {
-    public function run()
+    public function run(): void
     {
-        Semestre::firstOrCreate(['nom' => 'Semestre 1']);
-        Semestre::firstOrCreate(['nom' => 'Semestre 2']);
+        $semestres = [
+            ['nom' => 'Semestre 1', 'numero' => 1],
+            ['nom' => 'Semestre 2', 'numero' => 2],
+        ];
+
+        foreach ($semestres as $semestre) {
+            Semestre::create($semestre);
+        }
     }
 }

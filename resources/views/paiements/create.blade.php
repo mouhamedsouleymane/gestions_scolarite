@@ -105,6 +105,15 @@
                         </div>
                     </div>
 
+                    <!-- Affichage du montant restant -->
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="alert alert-info" id="montant-restant" style="display: none;">
+                                <strong>Montant restant à payer :</strong> <span id="restant-value">0</span> FCFA
+                            </div>
+                        </div>
+                    </div>
+
                     <div class="row mt-3">
                         <div class="col-12">
                             <button type="submit" class="btn btn-primary">
@@ -119,4 +128,38 @@
             </div>
         </div>
     </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const montantAPayerInput = document.getElementById('montant_a_payer');
+            const montantPayeInput = document.getElementById('montant_paye');
+            const montantRestantDiv = document.getElementById('montant-restant');
+            const restantValue = document.getElementById('restant-value');
+
+            function calculateRestant() {
+                const montantAPayer = parseFloat(montantAPayerInput.value) || 0;
+                const montantPaye = parseFloat(montantPayeInput.value) || 0;
+                const restant = Math.max(0, montantAPayer - montantPaye);
+                
+                if (montantAPayer > 0) {
+                    restantValue.textContent = restant.toLocaleString('fr-FR', {minimumFractionDigits: 2});
+                    montantRestantDiv.style.display = 'block';
+                    
+                    // Validation: montant payé ne peut pas dépasser montant à payer
+                    if (montantPaye > montantAPayer) {
+                        montantPayeInput.setCustomValidity('Le montant payé ne peut pas dépasser le montant à payer');
+                        montantRestantDiv.className = 'alert alert-danger';
+                    } else {
+                        montantPayeInput.setCustomValidity('');
+                        montantRestantDiv.className = restant > 0 ? 'alert alert-warning' : 'alert alert-success';
+                    }
+                } else {
+                    montantRestantDiv.style.display = 'none';
+                }
+            }
+
+            montantAPayerInput.addEventListener('input', calculateRestant);
+            montantPayeInput.addEventListener('input', calculateRestant);
+        });
+    </script>
 @endsection

@@ -7,6 +7,7 @@ use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
 use Spatie\Permission\Models\Role;
+use Spatie\Permission\Models\Permission;
 
 class DatabaseSeeder extends Seeder
 {
@@ -16,20 +17,13 @@ class DatabaseSeeder extends Seeder
     public function run(): void
     {
         $this->call([
-            AnneeAcademiqueSeeder::class,
+            AdminUserSeeder::class,
+            RolesAndPermissionsSeeder::class, // Ajout du seeder de rôles
             FiliereSeeder::class,
             NiveauSeeder::class,
             SemestreSeeder::class,
             MatiereSeeder::class,
             EnseignantSeeder::class,
-            InscriptionSeeder::class,
-            EtudiantSeeder::class,
-            NoteSeeder::class,
-            PaiementSeeder::class,
-            BulletinSeeder::class,
-            AlerteSeeder::class,
-            StageSeeder::class,
-            RolesAndPermissionsSeeder::class, // Ajout du seeder de rôles
         ]);
 
         $adminUser = User::firstOrCreate(
@@ -39,11 +33,18 @@ class DatabaseSeeder extends Seeder
                 'password' => Hash::make('password')
             ]
         );
-        
-        // Assign the 'Administrateur' role
-        $adminRole = Role::where('name', 'Administrateur')->first();
-        if ($adminUser && $adminRole) {
-            $adminUser->assignRole($adminRole);
+
+        // Assign all roles and permissions to admin
+        $allRoles = Role::all();
+        $allPermissions = Permission::all();
+
+        if ($adminUser) {
+            if ($allRoles->isNotEmpty()) {
+                $adminUser->syncRoles($allRoles);
+            }
+            if ($allPermissions->isNotEmpty()) {
+                $adminUser->syncPermissions($allPermissions);
+            }
         }
     }
 }

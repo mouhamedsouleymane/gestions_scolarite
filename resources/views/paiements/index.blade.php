@@ -56,8 +56,12 @@
                         {{ $filiereNiveau }}
                         <span class="badge bg-light text-dark ms-2">{{ $paiementsGroupe->count() }} paiement(s)</span>
                     </h6>
-                    <a href="{{ route('paiements.exportGroupPdf', ['filiereNiveau' => $filiereNiveau]) }}"
-                        class="btn btn-danger btn-sm">
+                    @php
+                        [$filiere, $niveau] = explode(' - ', $filiereNiveau, 2);
+                    @endphp
+                    <a href="{{ route('paiements.exportGroupPdf') }}?filiere={{ urlencode($filiere) }}&niveau={{ urlencode($niveau) }}"
+                        class="btn btn-danger btn-sm" 
+                        title="Exporter PDF pour {{ $filiereNiveau }}">
                         <i class="bi bi-file-earmark-pdf"></i> Exporter PDF
                     </a>
                 </div>
@@ -80,7 +84,16 @@
                                         $etudiant = $paiementsEtudiant->first()->inscription;
                                         $totalMontantAPayer = $paiementsEtudiant->sum('montant_a_payer');
                                         $totalMontantPaye = $paiementsEtudiant->sum('montant_paye');
-                                        $totalRestant = $totalMontantAPayer - $totalMontantPaye;
+                                        $totalRestant = max(0, $totalMontantAPayer - $totalMontantPaye);
+                                        
+                                        // Déterminer le statut global
+                                        if ($totalMontantPaye == 0) {
+                                            $statutGlobal = 'en_attente';
+                                        } elseif ($totalMontantPaye < $totalMontantAPayer) {
+                                            $statutGlobal = 'partiel';
+                                        } else {
+                                            $statutGlobal = 'complet';
+                                        }
                                     @endphp
                                     <tr>
                                         <td>
@@ -89,18 +102,15 @@
                                         </td>
                                         <td>{{ $etudiant->matricule ?? 'N/A' }}</td>
                                         <td>
-                                            <strong>{{ number_format($totalMontantAPayer, 2, ',', ' ') }} FCFA</strong><br>
-                                            <small class="text-success">Payé:
-                                                {{ number_format($totalMontantPaye, 2, ',', ' ') }} FCFA</small><br>
-                                            <small class="text-danger">Restant:
-                                                {{ number_format($totalRestant, 2, ',', ' ') }} FCFA</small>
+                                            <strong>À payer: {{ number_format($totalMontantAPayer, 0, ',', ' ') }} FCFA</strong><br>
+                                            <small class="text-success">Payé: {{ number_format($totalMontantPaye, 0, ',', ' ') }} FCFA</small><br>
+                                            <small class="{{ $totalRestant > 0 ? 'text-danger' : 'text-success' }}">Restant: {{ number_format($totalRestant, 0, ',', ' ') }} FCFA</small>
                                         </td>
-                                        <td>{{ \Carbon\Carbon::parse($paiementsEtudiant->max('date_paiement'))->format('d/m/Y') }}
-                                        </td>
+                                        <td>{{ \Carbon\Carbon::parse($paiementsEtudiant->max('date_paiement'))->format('d/m/Y') }}</td>
                                         <td>
-                                            @if ($totalRestant <= 0)
+                                            @if ($statutGlobal == 'complet')
                                                 <span class="badge bg-success">Complet</span>
-                                            @elseif($totalMontantPaye > 0)
+                                            @elseif($statutGlobal == 'partiel')
                                                 <span class="badge bg-warning">Partiel</span>
                                             @else
                                                 <span class="badge bg-danger">En attente</span>

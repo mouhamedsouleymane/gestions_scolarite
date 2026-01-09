@@ -11,14 +11,48 @@
         </a>
     </div>
 
+    <div class="card mb-4">
+        <div class="card-body">
+            <form method="GET" action="{{ route('matieres.index') }}">
+                <div class="row g-3">
+                    <div class="col-md-10">
+                        <div class="input-group">
+                            <span class="input-group-text"><i class="bi bi-search"></i></span>
+                            <input type="text" name="search" class="form-control" placeholder="Rechercher par nom de matière, filière, niveau ou enseignant..." value="{{ request('search') }}">
+                        </div>
+                    </div>
+                    <div class="col-md-2">
+                        <button type="submit" class="btn btn-primary w-100">Rechercher</button>
+                    </div>
+                </div>
+                @if(request('search'))
+                    <div class="mt-2">
+                        <a href="{{ route('matieres.index') }}" class="btn btn-sm btn-outline-secondary">
+                            <i class="bi bi-x-circle"></i> Effacer la recherche
+                        </a>
+                    </div>
+                @endif
+            </form>
+        </div>
+    </div>
+
     @if($matieres->count() > 0)
         @foreach($matieres as $filiereNiveau => $matieresGroupe)
             <div class="card mb-4">
                 <div class="card-header bg-primary text-white">
-                    <h5 class="mb-0">
-                        <i class="bi bi-book me-2"></i>{{ $filiereNiveau }}
-                        <span class="badge bg-light text-dark ms-2">{{ $matieresGroupe->count() }} matière(s)</span>
-                    </h5>
+                    <div class="d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0">
+                            <i class="bi bi-book me-2"></i>{{ $filiereNiveau }}
+                            <span class="badge bg-light text-dark ms-2">{{ $matieresGroupe->count() }} matière(s)</span>
+                        </h5>
+                        <form action="{{ route('matieres.exportPdf') }}" method="POST" class="d-inline">
+                            @csrf
+                            <input type="hidden" name="filiere_niveau" value="{{ $filiereNiveau }}">
+                            <button type="submit" class="btn btn-danger btn-sm">
+                                <i class="bi bi-file-pdf"></i> Export PDF
+                            </button>
+                        </form>
+                    </div>
                 </div>
                 <div class="card-body p-0">
                     @php

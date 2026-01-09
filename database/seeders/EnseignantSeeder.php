@@ -2,34 +2,33 @@
 
 namespace Database\Seeders;
 
-use Illuminate\Database\Seeder;
 use App\Models\Enseignant;
 use App\Models\Matiere;
-use Faker\Factory as Faker;
+use Illuminate\Database\Seeder;
 
 class EnseignantSeeder extends Seeder
 {
-    public function run()
+    public function run(): void
     {
-        $faker = Faker::create('fr_FR');
+        $prenoms = ['Amadou', 'Fatou', 'Moussa', 'Aissatou', 'Ibrahima', 'Mariama', 'Ousmane', 'Khady', 'Mamadou', 'Awa'];
+        $noms = ['Diallo', 'Sow', 'Barry', 'Bah', 'Diop', 'Ndiaye', 'Fall', 'Sy', 'Kane', 'Sarr'];
+
+        $matieres = Matiere::all();
         
-        $matieres = Matiere::with(['filiere', 'niveau', 'semestre'])->get();
-        
-        foreach ($matieres as $matiere) {
-            Enseignant::firstOrCreate(
-                [
-                    'matiere_id' => $matiere->id,
-                    'semestre_id' => $matiere->semestre_id,
-                    'niveau_id' => $matiere->niveau_id
-                ],
-                [
-                    'nom' => strtoupper($faker->lastName),
-                    'prenom' => $faker->firstName,
-                    'email' => $faker->unique()->email,
-                    'telephone' => $faker->phoneNumber,
-                    'specialite' => $matiere->nom
-                ]
-            );
+        foreach ($matieres as $index => $matiere) {
+            $prenom = $prenoms[$index % count($prenoms)];
+            $nom = $noms[$index % count($noms)];
+            
+            Enseignant::create([
+                'nom' => $nom,
+                'prenom' => $prenom,
+                'email' => strtolower($prenom . '.' . $nom . $index) . '@ecole.sn',
+                'telephone' => '77' . rand(1000000, 9999999),
+                'specialite' => $matiere->nom,
+                'matiere_id' => $matiere->id,
+                'niveau_id' => $matiere->niveau_id,
+                'semestre_id' => $matiere->semestre_id,
+            ]);
         }
     }
 }

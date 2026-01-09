@@ -31,8 +31,10 @@ class Paiement extends Model
         parent::boot();
         
         static::saving(function ($paiement) {
-            $paiement->montant_restant = $paiement->montant_a_payer - $paiement->montant_paye;
+            // Calcul du montant restant pour ce paiement spécifique
+            $paiement->montant_restant = max(0, $paiement->montant_a_payer - $paiement->montant_paye);
             
+            // Détermination du statut basé sur le montant payé
             if ($paiement->montant_paye == 0) {
                 $paiement->statut = 'en_attente';
             } elseif ($paiement->montant_paye < $paiement->montant_a_payer) {
@@ -64,5 +66,37 @@ class Paiement extends Model
     {
         if ($this->montant_a_payer == 0) return 0;
         return round(($this->montant_paye / $this->montant_a_payer) * 100, 2);
+    }
+
+    // Méthodes statiques pour calculer les totaux par étudiant
+    public static function getTotalMontantAPayerByInscription($inscriptionId)
+    {
+        return static::where('inscription_id', $inscriptionId)->sum('montant_a_payer');
+    }
+
+    public static function getTotalMontantPayeByInscription($inscriptionId)
+    {
+        return static::where('inscription_id', $inscriptionId)->sum('montant_paye');
+    }
+
+    public static function getTotalRestantByInscription($inscriptionId)
+    {
+        $totalAPayer = static::getTotalMontantAPayerByInscription($inscriptionId);
+        $totalPaye = static::getTotalMontantPayeByInscription($inscriptionId);
+        return max(0, $totalAPayer - $totalPaye);
+    }
+
+    public static function getStatutGlobalByInscription($inscriptionId)
+    {
+        $totalAPayer = static::getTotalMontantAPayerByInscription($inscriptionId);
+        $totalPaye = static::getTotalMontantPayeByInscription($inscriptionId);
+        
+        if ($totalPaye == 0) {
+            return 'en_attente';
+        } elseif ($totalPaye < $totalAPayer) {
+            return 'partiel';
+        } else {
+            return 'complet';
+        }
     }
 }

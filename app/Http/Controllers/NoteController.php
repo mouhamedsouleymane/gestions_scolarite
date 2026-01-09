@@ -18,17 +18,28 @@ class NoteController extends Controller
 {
     protected $bulletinService;
 
+    /**
+     * Constructeur avec injection de dépendance du service Bulletin
+     *
+     * @param BulletinService $bulletinService Service de génération de bulletins
+     */
     public function __construct(BulletinService $bulletinService)
     {
         $this->bulletinService = $bulletinService;
     }
 
-    // Liste de toutes les notes
+    /**
+     * Affiche la liste de toutes les notes avec filtres et groupement
+     *
+     * @param Request $request Les paramètres de filtrage
+     * @return \Illuminate\View\View
+     */
     public function index(Request $request)
     {
+        // Requête de base avec toutes les relations nécessaires
         $query = Note::with(['inscription.filiere', 'inscription.niveau', 'matiere', 'semestre', 'filiere', 'niveau']);
 
-        // Filtres
+        // Applique les filtres par filière, niveau et semestre si spécifiés
         if ($request->filled('filiere_id')) {
             $query->where('filiere_id', $request->filiere_id);
         }
@@ -41,17 +52,16 @@ class NoteController extends Controller
             $query->where('semestre_id', $request->semestre_id);
         }
 
-
-
+        // Récupère les notes de l'année académique actuelle
         $notes = $query->whereHas('inscription.anneeAcademique', function($q) {
                 $q->where('est_actuelle', true);
             })->orderBy('filiere_id')->orderBy('niveau_id')->orderBy('semestre_id')->get();
-        
-        // Regrouper les notes par filière, niveau, semestre et matière
+
+        // Regroupe les notes par filière, niveau, semestre et matière pour l'affichage
         $notesGroupees = $notes->groupBy(function($note) {
             return $note->filiere->nom . '|' . $note->niveau->nom . '|' . $note->semestre->nom . '|' . $note->matiere->nom;
         });
-        
+
         $filieres = Filiere::all();
         $niveaux = Niveau::all();
         $semestres = Semestre::all();
@@ -59,14 +69,19 @@ class NoteController extends Controller
         return view('notes.index', compact('notesGroupees', 'filieres', 'niveaux', 'semestres', 'notes'));
     }
 
-    // Formulaire de création d'une note individuelle
+    /**
+     * Affiche le formulaire de création d'une note individuelle
+     *
+     * @param Request $request Les paramètres de pré-remplissage
+     * @return \Illuminate\View\View
+     */
     public function create(Request $request)
     {
         $filieres = Filiere::all();
         $niveaux = Niveau::all();
         $semestres = Semestre::all();
-        
-        // Filtrer les matières selon la filière, niveau et semestre sélectionnés
+
+        // Filtre les matières selon la filière, niveau et semestre sélectionnés
         $matieres = collect();
         if ($request->filled(['filiere_id', 'niveau_id', 'semestre_id'])) {
             $matieres = Matiere::where('filiere_id', $request->filiere_id)
@@ -74,39 +89,42 @@ class NoteController extends Controller
                 ->where('semestre_id', $request->semestre_id)
                 ->get();
         }
-        
+
         $inscriptions = null;
         $notesExistantes = collect();
         $matiereSelectionnee = null;
         $filiereSelectionnee = null;
         $niveauSelectionne = null;
         $semestreSelectionne = null;
-        
+
+        // Si tous les paramètres sont fournis, prépare les données pour la saisie groupée
         if ($request->filled(['filiere_id', 'niveau_id', 'semestre_id', 'matiere_id'])) {
-            // Vérifier si les notes ont déjà été saisies pour cette matière
+            // Vérifie si les notes ont déjà été saisies pour cette matière
             $notesSaisies = Note::where('matiere_id', $request->matiere_id)
                 ->where('semestre_id', $request->semestre_id)
                 ->where('filiere_id', $request->filiere_id)
                 ->where('niveau_id', $request->niveau_id)
                 ->exists();
-                
+
             if ($notesSaisies) {
                 return redirect()->route('notes.create')
                     ->with('error', 'Les notes pour cette matière ont déjà été saisies.');
             }
-            
+
+            // Récupère les inscriptions de la filière et niveau pour l'année actuelle
             $inscriptions = Inscription::where('filiere_id', $request->filiere_id)
                 ->where('niveau_id', $request->niveau_id)
                 ->whereHas('anneeAcademique', function($q) {
                     $q->where('est_actuelle', true);
                 })
                 ->get();
-                
+
+            // Récupère les notes existantes pour cette matière et semestre
             $notesExistantes = Note::where('matiere_id', $request->matiere_id)
                 ->where('semestre_id', $request->semestre_id)
                 ->get()
                 ->keyBy('inscription_id');
-                
+
             $matiereSelectionnee = Matiere::find($request->matiere_id);
             $filiereSelectionnee = Filiere::find($request->filiere_id);
             $niveauSelectionne = Niveau::find($request->niveau_id);
@@ -115,7 +133,7 @@ class NoteController extends Controller
 
         return view('notes.create', compact(
             'filieres',
-            'niveaux', 
+            'niveaux',
             'semestres',
             'matieres',
             'inscriptions',
@@ -127,7 +145,12 @@ class NoteController extends Controller
         ));
     }
 
-    // Enregistrement groupé de notes
+    /**
+     * Enregistrement groupé de notes pour une matière
+     *
+     * @param Request $request Les données des notes groupées
+     * @return \Illuminate\Http\RedirectResponse
+     */
     public function storeBulk(Request $request)
     {
         $request->validate([
@@ -141,20 +164,21 @@ class NoteController extends Controller
             'notes.*.note_examen' => 'nullable|numeric|min:0|max:20'
         ]);
 
-        // Vérifier si les notes ont déjà été saisies
+        // Vérifie si les notes ont déjà été saisies pour éviter les doublons
         $notesSaisies = Note::where('matiere_id', $request->matiere_id)
             ->where('semestre_id', $request->semestre_id)
             ->where('filiere_id', $request->filiere_id)
             ->where('niveau_id', $request->niveau_id)
             ->exists();
-            
+
         if ($notesSaisies) {
             return redirect()->back()
                 ->with('error', 'Les notes pour cette matière ont déjà été saisies.');
         }
 
         $matiere = Matiere::find($request->matiere_id);
-        
+
+        // Crée ou met à jour les notes pour chaque inscription
         foreach ($request->notes as $noteData) {
             if (!empty($noteData['note_evaluation']) || !empty($noteData['note_examen'])) {
                 Note::updateOrCreate(
@@ -178,7 +202,12 @@ class NoteController extends Controller
         return redirect()->route('notes.index')->with('success', 'Notes enregistrées avec succès.');
     }
 
-    // Enregistrement d'une note individuelle
+    /**
+     * Enregistrement d'une note individuelle
+     *
+     * @param Request $request Les données de la note
+     * @return \Illuminate\Http\RedirectResponse
+     */
     public function store(Request $request)
     {
         $request->validate([
@@ -190,7 +219,7 @@ class NoteController extends Controller
             'appreciation' => 'nullable|string|max:500'
         ]);
 
-        // Vérifier l'unicité
+        // Vérifie l'unicité de la note pour éviter les doublons
         $exists = Note::where('inscription_id', $request->inscription_id)
             ->where('matiere_id', $request->matiere_id)
             ->where('semestre_id', $request->semestre_id)
@@ -200,7 +229,7 @@ class NoteController extends Controller
             return redirect()->back()->with('error', 'Une note existe déjà pour cette combinaison.');
         }
 
-        // Récupérer les données de l'inscription
+        // Récupère les données de l'inscription pour compléter la note
         $inscription = Inscription::find($request->inscription_id);
 
         try {
@@ -222,14 +251,24 @@ class NoteController extends Controller
         }
     }
 
-    // Affichage d'une note
+    /**
+     * Affiche les détails d'une note spécifique
+     *
+     * @param Note $note La note à afficher
+     * @return \Illuminate\View\View
+     */
     public function show(Note $note)
     {
         $note->load(['inscription.filiere', 'inscription.niveau', 'matiere', 'semestre', 'anneeAcademique']);
         return view('notes.show', compact('note'));
     }
 
-    // Formulaire d'édition d'une note
+    /**
+     * Affiche le formulaire d'édition d'une note
+     *
+     * @param Note $note La note à éditer
+     * @return \Illuminate\View\View
+     */
     public function edit(Note $note)
     {
         $note->load(['inscription.filiere', 'inscription.niveau', 'matiere', 'semestre']);
@@ -238,7 +277,13 @@ class NoteController extends Controller
         return view('notes.edit', compact('note', 'statuts'));
     }
 
-    // Mise à jour d'une note
+    /**
+     * Met à jour une note existante
+     *
+     * @param Request $request Les données mises à jour
+     * @param Note $note La note à mettre à jour
+     * @return \Illuminate\Http\RedirectResponse
+     */
     public function update(Request $request, Note $note)
     {
         $request->validate([
@@ -252,21 +297,34 @@ class NoteController extends Controller
         return redirect()->route('notes.index')->with('success', 'Note mise à jour avec succès.');
     }
 
-    // Suppression d'une note
+    /**
+     * Supprime une note
+     *
+     * @param Note $note La note à supprimer
+     * @return \Illuminate\Http\RedirectResponse
+     */
     public function destroy(Note $note)
     {
         $note->delete();
         return redirect()->route('notes.index')->with('success', 'Note supprimée avec succès.');
     }
 
-    // Saisie groupée pour une inscription et un semestre
+    /**
+     * Saisie groupée de notes pour une inscription et un semestre
+     *
+     * @param Inscription $inscription L'inscription concernée
+     * @param Semestre $semestre Le semestre concerné
+     * @return \Illuminate\View\View
+     */
     public function saisieGroupee(Inscription $inscription, Semestre $semestre)
     {
+        // Récupère les matières de la filière, niveau et semestre de l'inscription
         $matieres = Matiere::where('filiere_id', $inscription->filiere_id)
             ->where('niveau_id', $inscription->niveau_id)
             ->where('semestre_id', $semestre->id)
             ->get();
 
+        // Récupère les notes existantes pour cette inscription et semestre
         $notesExistantes = Note::where('inscription_id', $inscription->id)
             ->where('semestre_id', $semestre->id)
             ->get()
@@ -283,7 +341,14 @@ class NoteController extends Controller
         ));
     }
 
-    // Enregistrement groupé
+    /**
+     * Enregistrement groupé de notes pour une inscription
+     *
+     * @param Request $request Les données des notes
+     * @param Inscription $inscription L'inscription concernée
+     * @param Semestre $semestre Le semestre concerné
+     * @return \Illuminate\Http\RedirectResponse
+     */
     public function storeGroupe(Request $request, Inscription $inscription, Semestre $semestre)
     {
         $request->validate([
@@ -296,6 +361,7 @@ class NoteController extends Controller
         try {
             DB::beginTransaction();
 
+            // Crée ou met à jour chaque note
             foreach ($request->notes as $noteData) {
                 Note::updateOrCreate(
                     [
@@ -324,35 +390,54 @@ class NoteController extends Controller
         }
     }
 
-    // Affichage du bulletin
+    /**
+     * Affiche le bulletin d'une inscription pour un semestre
+     *
+     * @param Inscription $inscription L'inscription concernée
+     * @param Semestre $semestre Le semestre concerné
+     * @return \Illuminate\View\View
+     */
     public function bulletin(Inscription $inscription, Semestre $semestre)
     {
-        // Vérifier si le bulletin peut être généré
+        // Vérifie si le bulletin peut être généré (toutes les notes sont présentes)
         if (!$this->bulletinService->peutGenererBulletin($inscription, $semestre)) {
             return redirect()->back()->with('error', 'Impossible de générer le bulletin: notes manquantes.');
         }
 
-        // Générer les données du bulletin
+        // Génère les données du bulletin via le service
         $donneesBulletin = $this->bulletinService->genererDonneesBulletin($inscription, $semestre);
 
-        // Passer la variable canGenerate à true puisque nous avons vérifié que c'est possible
+        // Passe la variable canGenerate à true puisque la vérification est passée
         $canGenerate = true;
 
         return view('notes.bulletin', compact('donneesBulletin', 'canGenerate'));
     }
 
-    // Génération PDF du bulletin
+    /**
+     * Génère le PDF du bulletin
+     *
+     * @param Inscription $inscription L'inscription concernée
+     * @param Semestre $semestre Le semestre concerné
+     * @return \Barryvdh\DomPDF\PDF
+     */
     public function genererPdf(Inscription $inscription, Semestre $semestre)
     {
-        // Vérifier si le bulletin peut être généré
+        // Vérifie si le bulletin peut être généré
         if (!$this->bulletinService->peutGenererBulletin($inscription, $semestre)) {
             return redirect()->back()->with('error', 'Impossible de générer le bulletin: notes manquantes.');
         }
 
+        // Génère le PDF via le service
         return $this->bulletinService->genererPdf($inscription, $semestre);
     }
 
-    // API pour les matières d'une inscription
+    /**
+     * API pour récupérer les matières d'une inscription et d'un semestre
+     *
+     * @param Inscription $inscription L'inscription concernée
+     * @param Semestre $semestre Le semestre concerné
+     * @return \Illuminate\Http\JsonResponse
+     */
     public function apiMatieres(Inscription $inscription, Semestre $semestre)
     {
         $matieres = Matiere::where('filiere_id', $inscription->filiere_id)
@@ -371,7 +456,12 @@ class NoteController extends Controller
         ]);
     }
 
-    // API pour vérifier si un bulletin peut être généré
+    /**
+     * API pour vérifier si un bulletin peut être généré
+     *
+     * @param Request $request Les paramètres de vérification
+     * @return \Illuminate\Http\JsonResponse
+     */
     public function apiVerificationBulletin(Request $request)
     {
         $request->validate([
@@ -382,11 +472,13 @@ class NoteController extends Controller
         $inscription = Inscription::find($request->inscription_id);
         $semestre = Semestre::find($request->semestre_id);
 
+        // Compte le nombre de matières pour cette filière, niveau et semestre
         $matieresCount = Matiere::where('filiere_id', $inscription->filiere_id)
             ->where('niveau_id', $inscription->niveau_id)
             ->where('semestre_id', $semestre->id)
             ->count();
 
+        // Compte le nombre de notes saisies pour cette inscription et semestre
         $notesCount = $inscription->notes()->where('semestre_id', $semestre->id)->count();
         $estComplet = $matieresCount === $notesCount && $matieresCount > 0;
 
@@ -405,12 +497,16 @@ class NoteController extends Controller
         ]);
     }
 
-    // Régénération d'un bulletin existant
+    /**
+     * Régénère un bulletin existant
+     *
+     * @param Bulletin $bulletin Le bulletin à régénérer
+     * @return \Illuminate\Http\RedirectResponse
+     */
     public function regenerer(Bulletin $bulletin)
     {
         try {
-            // Cette méthode nécessite le modèle Bulletin
-            // Si vous n'avez pas encore créé le modèle Bulletin, commentez cette méthode temporairement
+            // Régénère le bulletin via le service
             $bulletin = $this->bulletinService->regenererBulletin($bulletin);
 
             return redirect()->route('bulletins.show', $bulletin)

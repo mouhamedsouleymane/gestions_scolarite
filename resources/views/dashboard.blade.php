@@ -12,6 +12,7 @@
 
 <!-- Statistiques principales -->
 <div class="row g-4 mb-4">
+    @can('inscription-list')
     <div class="col-xl-3 col-md-6">
         <div class="card border-0 shadow-sm h-100" style="background: linear-gradient(135deg, #2c3e50 0%, #34495e 100%);">
             <div class="card-body p-4">
@@ -35,7 +36,9 @@
             </div>
         </div>
     </div>
+    @endcan
 
+    @can('paiement-list')
     <div class="col-xl-3 col-md-6">
         <div class="card border-0 shadow-sm h-100" style="background: linear-gradient(135deg, #8e44ad 0%, #9b59b6 100%);">
             <div class="card-body p-4">
@@ -59,7 +62,9 @@
             </div>
         </div>
     </div>
+    @endcan
 
+    @can('user-list')
     <div class="col-xl-3 col-md-6">
         <div class="card border-0 shadow-sm h-100" style="background: linear-gradient(135deg, #16a085 0%, #1abc9c 100%);">
             <div class="card-body p-4">
@@ -83,7 +88,9 @@
             </div>
         </div>
     </div>
+    @endcan
 
+    @can('inscription-list')
     <div class="col-xl-3 col-md-6">
         <div class="card border-0 shadow-sm h-100" style="background: linear-gradient(135deg, #d35400 0%, #e67e22 100%);">
             <div class="card-body p-4">
@@ -107,11 +114,12 @@
             </div>
         </div>
     </div>
+    @endcan
 </div>
 
 <!-- Graphiques et données -->
 <div class="row g-4">
-    <!-- Répartition par filière -->
+    @can('inscription-list')
     <div class="col-lg-8">
         <div class="card border-0 shadow-sm h-100" style="background: linear-gradient(135deg, #2c3e50 0%, #34495e 100%);">
             <div class="card-header border-0 py-3" style="background: linear-gradient(135deg, #34495e 0%, #2c3e50 100%);">
@@ -141,8 +149,9 @@
             </div>
         </div>
     </div>
+    @endcan
 
-    <!-- Activités récentes -->
+    @can('emploi-du-temps-list')
     <div class="col-lg-4">
         <div class="card border-0 shadow-sm h-100" style="background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);">
             <div class="card-header border-0 py-3" style="background: linear-gradient(135deg, #2a5298 0%, #1e3c72 100%);">
@@ -184,6 +193,7 @@
             </div>
         </div>
     </div>
+    @endcan
 </div>
 
 <!-- Actions rapides -->
@@ -198,38 +208,48 @@
             </div>
             <div class="card-body">
                 <div class="row g-3">
+                    @can('inscription-create')
                     <div class="col-md-3">
                         <a href="{{ route('inscriptions.create') }}" class="btn btn-light w-100 py-3 text-dark fw-semibold">
                             <i class="bi bi-person-plus fs-4 d-block mb-2"></i>
                             Nouvelle Inscription
                         </a>
                     </div>
+                    @endcan
+                    @can('paiement-create')
                     <div class="col-md-3">
                         <a href="{{ route('paiements.create') }}" class="btn btn-light w-100 py-3 text-dark fw-semibold">
                             <i class="bi bi-cash-stack fs-4 d-block mb-2"></i>
                             Nouveau Paiement
                         </a>
                     </div>
+                    @endcan
+                    @can('emploi-du-temps-create')
                     <div class="col-md-3">
                         <a href="{{ route('emplois-du-temps.create') }}" class="btn btn-light w-100 py-3 text-dark fw-semibold">
                             <i class="bi bi-calendar-week fs-4 d-block mb-2"></i>
                             Nouvel Emploi du Temps
                         </a>
                     </div>
+                    @endcan
+                    @can('note-list')
                     <div class="col-md-3">
                         <a href="{{ route('bulletins.index') }}" class="btn btn-light w-100 py-3 text-dark fw-semibold">
                             <i class="bi bi-file-earmark-text fs-4 d-block mb-2"></i>
                             Voir Bulletins
                         </a>
                     </div>
+                    @endcan
                 </div>
                 <div class="row g-3 mt-2">
+                    @hasrole('Admin')
                     <div class="col-md-6">
                         <a href="{{ route('sauvegardes.index') }}" class="btn btn-light w-100 py-2 text-dark fw-semibold">
                             <i class="bi bi-archive me-2"></i>
                             Gérer Sauvegardes
                         </a>
                     </div>
+                    @endhasrole
                     <div class="col-md-6">
                         <a href="{{ route('alertes.index') }}" class="btn btn-light w-100 py-2 text-dark fw-semibold">
                             <i class="bi bi-bell me-2"></i>
@@ -239,8 +259,6 @@
                             @endif
                         </a>
                     </div>
-                </div>
-                <div class="d-none">
                 </div>
                 @if($stats['alertes_non_lues'] > 0)
                 <div class="row g-3 mt-2">
@@ -255,8 +273,6 @@
                     </div>
                 </div>
                 @endif
-                <div class="d-none">
-                </div>
             </div>
         </div>
     </div>

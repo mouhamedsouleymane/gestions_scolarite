@@ -1,7 +1,6 @@
 <?php
 
 use App\Http\Controllers\ProfileController;
-use App\Http\Controllers\RoleController;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\{
     DashboardController,
@@ -17,43 +16,65 @@ use App\Http\Controllers\{
     RapportController,
     StageController
 };
+use Barryvdh\DomPDF\Facade\Pdf;
 use App\Models\Bulletin;
 
+// Route racine redirigeant vers le tableau de bord
 Route::get('/', function () {
     return redirect()->route('dashboard');
 });
 
+// Routes protégées par authentification et vérification
 Route::middleware(['auth', 'verified'])->group(function () {
-    // Dashboard
+    // Tableau de bord
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
-    // Profile routes
+    // Routes du profil utilisateur
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 
-    // Resource routes (protégées par permissions RBAC)
+    // Routes ressources CRUD (protégées par permissions RBAC)
     Route::resource('annee-academiques', AnneeAcademiqueController::class);
     Route::resource('filieres', FiliereController::class);
     Route::resource('niveaux', NiveauController::class);
     Route::resource('semestres', SemestreController::class);
+    Route::post('matieres/export-pdf', [MatiereController::class, 'exportPdf'])->name('matieres.exportPdf');
     Route::resource('matieres', MatiereController::class);
 
+    // Routes pour les utilisateurs
+    Route::resource('users', \App\Http\Controllers\UserController::class)->only(['index', 'edit', 'update', 'destroy'])->middleware('role:Admin');
+
+    // Routes pour les inscriptions avec contrôle d'accès
     Route::resource('inscriptions', InscriptionController::class)->middleware('permission:inscriptions.view|inscriptions.manage');
+
+    // Routes pour les paiements avec contrôle d'accès
+    Route::get('paiements/export-group-pdf', [PaiementController::class, 'exportGroupPdf'])->name('paiements.exportGroupPdf');
     Route::resource('paiements', PaiementController::class)->middleware('permission:paiements.view|paiements.manage');
+    Route::get('paiements/{paiement}/export-pdf', [PaiementController::class, 'exportPdf'])->name('paiements.exportPdf')->middleware('permission:paiements.view|paiements.manage');
+
+    // Routes pour les bulletins avec contrôle d'accès
     Route::resource('bulletins', BulletinController::class)->middleware('permission:notes.view|notes.manage');
-    Route::resource('stages', StageController::class);
-    Route::resource('enseignants', \App\Http\Controllers\EnseignantController::class);
+
+    // Routes pour les stages
+    Route::resource('stages', controller: StageController::class);
+    Route::get('stages/{stage}/lettre-recommandation', [StageController::class, 'lettreRecommandation'])->name('stages.lettre-recommandation');
+
     // Dashboard individuel pour enseignant connecté
     Route::get('enseignants/dashboard', [\App\Http\Controllers\EnseignantController::class, 'dashboard'])->name('enseignants.dashboard');
+
     // Cahier de texte et tâches enseignants
     Route::resource('enseignants/cahier', \App\Http\Controllers\CahierDeTexteController::class)->names('enseignants.cahier');
     Route::resource('enseignants/taches', \App\Http\Controllers\TacheController::class)->names('enseignants.taches');
-    // routes pour ressources du cahier de texte (télécharger / supprimer)
+
+    // Routes pour ressources du cahier de texte (télécharger / supprimer)
     Route::get('enseignants/cahier/{cahier}/ressources/{index}/download', [\App\Http\Controllers\CahierDeTexteController::class, 'downloadResource'])->name('enseignants.cahier.ressource.download');
     Route::delete('enseignants/cahier/{cahier}/ressources/{index}', [\App\Http\Controllers\CahierDeTexteController::class, 'removeResource'])->name('enseignants.cahier.ressource.remove');
+    Route::resource('enseignants', \App\Http\Controllers\EnseignantController::class);
+
     // Module Salles
     Route::resource('salles', \App\Http\Controllers\SalleController::class);
+
     // Routes pour les notes - CORRECTION COMPLÈTE
     Route::prefix('notes')->name('notes.')->middleware('permission:notes.view|notes.manage')->group(function () {
         // Route principale pour lister les notes
@@ -133,7 +154,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     // Routes pour la gestion des rôles (réservé Admin)
     Route::group(['middleware' => ['role:Admin']], function () {
-        Route::resource('roles', RoleController::class)->except(['show']);
+        Route::resource('roles', \App\Http\Controllers\RoleController::class)->except(['show']);
 
         // Interface d'administration RBAC
         Route::prefix('admin/rbac')->name('admin.rbac.')->group(function () {
@@ -145,10 +166,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::delete('/{role}', [\App\Http\Controllers\RolePermissionController::class, 'destroy'])->name('destroy');
         });
     });
-
-    // Route pour exporter les détails de paiement d'un étudiant en PDF
-    Route::get('paiements/{paiement}/export-pdf', [PaiementController::class, 'exportPdf'])->name('paiements.exportPdf');
-    Route::get('paiements/export-group-pdf', [PaiementController::class, 'exportGroupPdf'])->name('paiements.exportGroupPdf');
 });
 
 require __DIR__ . '/auth.php';

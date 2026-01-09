@@ -10,21 +10,34 @@ use Illuminate\Support\Facades\Cache;
 
 class RapportController extends Controller
 {
+    /**
+     * Affiche la page d'accueil des rapports
+     *
+     * @return \Illuminate\View\View
+     */
     public function index()
     {
         return view('rapports.index');
     }
 
+    /**
+     * Génère le rapport des inscriptions avec statistiques
+     *
+     * @param Request $request La requête pour l'export PDF
+     * @return \Illuminate\View\View|\Barryvdh\DomPDF\PDF
+     */
     public function inscriptions(Request $request)
     {
+        // Récupère toutes les inscriptions de l'année actuelle avec relations
         $inscriptions = Inscription::with(['filiere:id,nom', 'niveau:id,nom', 'anneeAcademique:id,annee'])
             ->whereHas('anneeAcademique', fn($q) => $q->where('est_actuelle', true))
             ->get();
 
-        // Grouper par filière puis par niveau
+        // Groupement hiérarchique par filière puis par niveau
         $groupedInscriptions = $inscriptions->groupBy('filiere.nom')
             ->map(fn($filiereGroup) => $filiereGroup->groupBy('niveau.nom'));
 
+        // Calcul des statistiques globales
         $stats = [
             'total' => $inscriptions->count(),
             'boursiers' => $inscriptions->where('boursier', true)->count(),
@@ -33,6 +46,7 @@ class RapportController extends Controller
             'par_niveau' => $inscriptions->groupBy('niveau.nom')->map->count()
         ];
 
+        // Export PDF si demandé
         if ($request->has('export')) {
             $pdf = PDF::loadView('rapports.inscriptions-pdf', compact('groupedInscriptions', 'stats'));
             return $pdf->download('rapport-inscriptions-' . date('Y-m-d') . '.pdf');

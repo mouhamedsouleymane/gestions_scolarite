@@ -2,23 +2,23 @@
 
 namespace Database\Seeders;
 
-use Illuminate\Database\Seeder;
 use App\Models\Niveau;
+use Illuminate\Database\Seeder;
 
 class NiveauSeeder extends Seeder
 {
-    public function run()
+    public function run(): void
     {
         $niveaux = [
-            'Licence 1',
-            'Licence 2', 
-            'Licence 3',
-            'Master 1',
-            'Master 2'
+            ['nom' => 'Licence 1'],
+            ['nom' => 'Licence 2'],
+            ['nom' => 'Licence 3'],
+            ['nom' => 'Master 1'],
+            ['nom' => 'Master 2'],
         ];
 
         foreach ($niveaux as $niveau) {
-            Niveau::firstOrCreate(['nom' => $niveau]);
+            Niveau::create($niveau);
         }
     }
 }

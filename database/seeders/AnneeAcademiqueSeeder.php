@@ -2,15 +2,16 @@
 
 namespace Database\Seeders;
 
-use Illuminate\Database\Seeder;
 use App\Models\AnneeAcademique;
+use Illuminate\Database\Seeder;
 
 class AnneeAcademiqueSeeder extends Seeder
 {
-    public function run()
+    public function run(): void
     {
-        AnneeAcademique::firstOrCreate(['annee' => '2023-2024'], ['est_actuelle' => false]);
-        AnneeAcademique::firstOrCreate(['annee' => '2024-2025'], ['est_actuelle' => true]);
-        AnneeAcademique::firstOrCreate(['annee' => '2025-2026'], ['est_actuelle' => false]);
+        AnneeAcademique::create([
+            'annee' => '2025-2026',
+            'est_actuelle' => true,
+        ]);
     }
 }

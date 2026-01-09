@@ -89,7 +89,6 @@
             </div>
         </div>
     @endforeach
-    
 
 @else
     <div class="card">

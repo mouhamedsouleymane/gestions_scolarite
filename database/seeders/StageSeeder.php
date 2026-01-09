@@ -2,39 +2,58 @@
 
 namespace Database\Seeders;
 
-use Illuminate\Database\Seeder;
 use App\Models\Stage;
 use App\Models\Inscription;
 use App\Models\Enseignant;
 use App\Models\AnneeAcademique;
-use Faker\Factory as Faker;
+use Illuminate\Database\Seeder;
 
 class StageSeeder extends Seeder
 {
-    public function run()
+    public function run(): void
     {
-        $faker = Faker::create('fr_FR');
-
-        $inscriptions = Inscription::all();
-        $enseignants = Enseignant::all();
-        $anneesAcademiques = AnneeAcademique::all();
-
+        $annee = AnneeAcademique::where('annee', '2025-2026')->first();
+        
         $institutions = [
-            'Société Générale', 'Orange Côte d\'Ivoire', 'Canal+', 'Nestlé', 'Unilever', 'Microsoft', 'Google', 'Facebook', 'Amazon', 'Apple',
-            'BNP Paribas', 'Total', 'Shell', 'ExxonMobil', 'Chevron', 'BP', 'Eni', 'Repsol', 'Petrobras', 'Gazprom'
+            'Sonatel',
+            'SGBS',
+            'Ecobank',
+            'Orange Sénégal',
+            'Ministère de l\'Économie',
+            'CBAO',
+            'Total Sénégal',
+            'Expresso',
+            'DHL Sénégal',
+            'Carrefour Market'
         ];
 
-        foreach ($inscriptions as $inscription) {
-            // Check if stage already exists for this inscription
-            if (!Stage::where('inscription_id', $inscription->id)->exists()) {
-                Stage::create([
-                    'inscription_id' => $inscription->id,
-                    'institution_accueil' => $institutions[array_rand($institutions)],
-                    'enseignant_id' => $enseignants->random()->id,
-                    'annee_academique_id' => $anneesAcademiques->random()->id,
-                    'date_debut' => $faker->dateTimeBetween('2025-01-01', '2025-06-01')->format('Y-m-d'),
-                    'date_fin' => $faker->dateTimeBetween('2025-06-01', '2025-12-31')->format('Y-m-d'),
-                ]);
+        $inscriptions = Inscription::with(['filiere', 'niveau'])
+            ->where('annee_academique_id', $annee->id)
+            ->get()
+            ->groupBy(function($inscription) {
+                return $inscription->filiere_id . '-' . $inscription->niveau_id;
+            });
+
+        foreach ($inscriptions as $groupe) {
+            $stagiairesPotentiels = $groupe->take(3);
+            
+            foreach ($stagiairesPotentiels as $inscription) {
+                $enseignant = Enseignant::where('niveau_id', $inscription->niveau_id)
+                    ->inRandomOrder()
+                    ->first();
+
+                if ($enseignant) {
+                    $dateDebut = now()->addMonths(rand(1, 6));
+                    
+                    Stage::create([
+                        'inscription_id' => $inscription->id,
+                        'institution_accueil' => $institutions[array_rand($institutions)],
+                        'enseignant_id' => $enseignant->id,
+                        'annee_academique_id' => $annee->id,
+                        'date_debut' => $dateDebut,
+                        'date_fin' => $dateDebut->copy()->addMonths(rand(2, 4)),
+                    ]);
+                }
             }
         }
     }

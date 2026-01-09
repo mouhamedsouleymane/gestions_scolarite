@@ -25,7 +25,7 @@ class RolesAndPermissionsSeeder extends Seeder
             'role-create',
             'role-edit',
             'role-delete',
-            
+
             // User permissions
             'user-list',
             'user-create',
@@ -53,7 +53,7 @@ class RolesAndPermissionsSeeder extends Seeder
             'emploi-du-temps-create',
             'emploi-du-temps-edit',
             'emploi-du-temps-delete',
-            
+
             // Salles
             'salle-list',
             'salle-create',
@@ -68,7 +68,7 @@ class RolesAndPermissionsSeeder extends Seeder
             'cahier-de-texte-create',
             'cahier-de-texte-edit',
             'cahier-de-texte-delete',
-            
+
             // Portail Etudiant / Parent
             'etudiant-portail-access',
             'parent-portail-access',
@@ -80,7 +80,7 @@ class RolesAndPermissionsSeeder extends Seeder
 
         // create roles and assign existing permissions
 
-        $roleAdmin = Role::firstOrCreate(['name' => 'Administrateur', 'guard_name' => 'web']);
+        $roleAdmin = Role::firstOrCreate(['name' => 'Admin', 'guard_name' => 'web']);
         // Assign all permissions to admin
         $roleAdmin->givePermissionTo(Permission::all());
 

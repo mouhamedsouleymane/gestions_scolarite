@@ -64,12 +64,13 @@
                                         @foreach ($stages as $stage)
                                             <tr>
                                                 <td>
-                                                    <strong>{{ $stage->inscription->nom_complet }}</strong><br>
-                                                    <small class="text-muted">{{ $stage->inscription->matricule }}</small>
+                                                    <strong>{{ $stage->inscription?->nom_complet ?? 'Étudiant inconnu' }}</strong><br>
+                                                    <small
+                                                        class="text-muted">{{ $stage->inscription?->matricule ?? '-' }}</small>
                                                 </td>
                                                 <td>{{ $stage->institution_accueil }}</td>
-                                                <td>{{ $stage->enseignant->nom_complet }}</td>
-                                                <td>{{ $stage->anneeAcademique->annee }}</td>
+                                                <td>{{ $stage->enseignant?->nom_complet ?? 'Non assigné' }}</td>
+                                                <td>{{ $stage->anneeAcademique?->annee ?? 'N/A' }}</td>
                                                 <td>{{ $stage->date_debut ? $stage->date_debut->format('d/m/Y') : '-' }}
                                                 </td>
                                                 <td>{{ $stage->date_fin ? $stage->date_fin->format('d/m/Y') : '-' }}</td>
@@ -82,6 +83,10 @@
                                                         <a href="{{ route('stages.edit', $stage) }}"
                                                             class="btn btn-sm btn-warning" title="Modifier">
                                                             <i class="bi bi-pencil"></i>
+                                                        </a>
+                                                        <a href="{{ route('stages.lettre-recommandation', $stage) }}"
+                                                            class="btn btn-sm btn-success" title="Lettre de recommandation">
+                                                            <i class="bi bi-file-earmark-pdf"></i>
                                                         </a>
                                                         <form action="{{ route('stages.destroy', $stage) }}" method="POST"
                                                             class="d-inline"

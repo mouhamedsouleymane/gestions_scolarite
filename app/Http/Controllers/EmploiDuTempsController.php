@@ -8,15 +8,20 @@ use Barryvdh\DomPDF\Facade\Pdf;
 
 class EmploiDuTempsController extends Controller
 {
+    /**
+     * Affiche la liste des emplois du temps de la semaine courante avec filtres
+     *
+     * @param Request $request Les paramètres de filtrage
+     * @return \Illuminate\View\View
+     */
     public function index(Request $request)
     {
         $aujourdhui = now();
-        $debutSemaine = $aujourdhui->startOfWeek();
+        $debutSemaine = $aujourdhui->copy()->startOfWeek();
         $finSemaine = $aujourdhui->copy()->endOfWeek();
-        
-        $query = EmploiDuTemps::with(['matiere', 'enseignant', 'filiere', 'niveau', 'semestre'])
+
+        $query = EmploiDuTemps::with(['matiere', 'enseignant', 'filiere', 'niveau', 'semestre', 'salle'])
             ->whereHas('anneeAcademique', fn($q) => $q->where('est_actuelle', true))
-            ->where('date_debut_semaine', '<=', $finSemaine)
             ->where('date_fin_semaine', '>=', $debutSemaine);
 
         if ($request->filled('filiere_id')) {
@@ -35,8 +40,14 @@ class EmploiDuTempsController extends Controller
         return view('emplois-du-temps.index', compact('emplois', 'filieres', 'niveaux'));
     }
 
+    /**
+     * Affiche le formulaire de création d'un créneau d'emploi du temps
+     *
+     * @return \Illuminate\View\View
+     */
     public function create()
     {
+        // Récupère toutes les données nécessaires pour le formulaire
         $matieres = Matiere::with(['filiere', 'niveau'])->get();
         $enseignants = Enseignant::all();
         $filieres = Filiere::all();
@@ -47,8 +58,15 @@ class EmploiDuTempsController extends Controller
         return view('emplois-du-temps.create', compact('matieres', 'enseignants', 'filieres', 'niveaux', 'semestres', 'salles'));
     }
 
+    /**
+     * Stocke un nouveau créneau d'emploi du temps
+     *
+     * @param Request $request Les données du formulaire
+     * @return \Illuminate\Http\RedirectResponse
+     */
     public function store(Request $request)
     {
+        // Validation des données du formulaire
         $request->validate([
             'date_debut_semaine' => 'required|date',
             'date_fin_semaine' => 'required|date|after_or_equal:date_debut_semaine',
@@ -64,8 +82,9 @@ class EmploiDuTempsController extends Controller
             'salle_id' => 'nullable|exists:salles,id'
         ]);
 
+        // Récupère l'année académique actuelle
         $anneeAcademique = AnneeAcademique::where('est_actuelle', true)->first();
-        
+
         // Créer un créneau pour chaque jour sélectionné
         foreach ($request->jours_semaine as $jour) {
             // Vérifier conflit de salle (si une salle est choisie)
@@ -74,6 +93,7 @@ class EmploiDuTempsController extends Controller
                     ->where('salle_id', $request->salle_id)
                     ->where('annee_academique_id', $anneeAcademique->id)
                     ->where(function ($q) use ($request) {
+                        // Vérifie les chevauchements d'horaires
                         $q->whereBetween('heure_debut', [$request->heure_debut, $request->heure_fin])
                           ->orWhereBetween('heure_fin', [$request->heure_debut, $request->heure_fin])
                           ->orWhere(function ($qq) use ($request) {
@@ -87,7 +107,7 @@ class EmploiDuTempsController extends Controller
                 }
             }
 
-            // Vérifier si le créneau existe déjà
+            // Vérifier si le créneau existe déjà (éviter les doublons)
             $existant = EmploiDuTemps::where([
                 'jour_semaine' => $jour,
                 'heure_debut' => $request->heure_debut,
@@ -96,7 +116,8 @@ class EmploiDuTempsController extends Controller
                 'semestre_id' => $request->semestre_id,
                 'annee_academique_id' => $anneeAcademique->id
             ])->first();
-            
+
+            // Créer le créneau seulement s'il n'existe pas déjà
             if (!$existant) {
                 EmploiDuTemps::create([
                     'jour_semaine' => $jour,
@@ -120,8 +141,15 @@ class EmploiDuTempsController extends Controller
             ->with('success', "{$nombreJours} créneau(x) ajouté(s) avec succès.");
     }
 
+    /**
+     * Affiche le formulaire d'édition d'un créneau d'emploi du temps
+     *
+     * @param EmploiDuTemps $emploisDuTemp Le créneau à éditer
+     * @return \Illuminate\View\View
+     */
     public function edit(EmploiDuTemps $emploisDuTemp)
     {
+        // Récupère toutes les données nécessaires pour le formulaire d'édition
         $matieres = Matiere::with(['filiere', 'niveau'])->get();
         $enseignants = Enseignant::all();
         $filieres = Filiere::all();
@@ -132,8 +160,16 @@ class EmploiDuTempsController extends Controller
         return view('emplois-du-temps.edit', compact('emploisDuTemp', 'matieres', 'enseignants', 'filieres', 'niveaux', 'semestres', 'salles'));
     }
 
+    /**
+     * Met à jour un créneau d'emploi du temps existant
+     *
+     * @param Request $request Les données du formulaire
+     * @param EmploiDuTemps $emploisDuTemp Le créneau à mettre à jour
+     * @return \Illuminate\Http\RedirectResponse
+     */
     public function update(Request $request, EmploiDuTemps $emploisDuTemp)
     {
+        // Validation des données pour l'édition
         $request->validate([
             'heure_debut' => 'required|date_format:H:i',
             'heure_fin' => 'required|date_format:H:i|after:heure_debut',
@@ -142,13 +178,14 @@ class EmploiDuTempsController extends Controller
             'salle_id' => 'nullable|exists:salles,id'
         ]);
 
-        // Conflit sur update si salle définie
+        // Vérifie les conflits de salle lors de la mise à jour
         if ($request->filled('salle_id')) {
             $conflit = EmploiDuTemps::where('jour_semaine', $emploisDuTemp->jour_semaine)
                 ->where('salle_id', $request->salle_id)
                 ->where('annee_academique_id', $emploisDuTemp->annee_academique_id)
                 ->where('id', '!=', $emploisDuTemp->id)
                 ->where(function ($q) use ($request) {
+                    // Vérifie les chevauchements d'horaires
                     $q->whereBetween('heure_debut', [$request->heure_debut, $request->heure_fin])
                       ->orWhereBetween('heure_fin', [$request->heure_debut, $request->heure_fin])
                       ->orWhere(function ($qq) use ($request) {
@@ -162,12 +199,19 @@ class EmploiDuTempsController extends Controller
             }
         }
 
+        // Met à jour uniquement les champs modifiables
         $emploisDuTemp->update($request->only(['heure_debut', 'heure_fin', 'matiere_id', 'enseignant_id', 'salle_id']));
 
         return redirect()->route('emplois-du-temps.index')
             ->with('success', 'Créneau modifié avec succès.');
     }
 
+    /**
+     * Supprime un créneau d'emploi du temps
+     *
+     * @param EmploiDuTemps $emploisDuTemp Le créneau à supprimer
+     * @return \Illuminate\Http\RedirectResponse
+     */
     public function destroy(EmploiDuTemps $emploisDuTemp)
     {
         $emploisDuTemp->delete();
@@ -175,6 +219,12 @@ class EmploiDuTempsController extends Controller
             ->with('success', 'Créneau supprimé avec succès.');
     }
 
+    /**
+     * Supprime tous les emplois du temps d'un niveau spécifique
+     *
+     * @param Request $request Les paramètres de suppression
+     * @return \Illuminate\Http\RedirectResponse
+     */
     public function destroyNiveau(Request $request)
     {
         $request->validate([
@@ -182,8 +232,10 @@ class EmploiDuTempsController extends Controller
             'niveau_id' => 'required|exists:niveaux,id'
         ]);
 
+        // Récupère l'année académique actuelle
         $anneeAcademique = AnneeAcademique::where('est_actuelle', true)->first();
-        
+
+        // Supprime tous les créneaux pour la filière et niveau spécifiés
         EmploiDuTemps::where('filiere_id', $request->filiere_id)
             ->where('niveau_id', $request->niveau_id)
             ->where('annee_academique_id', $anneeAcademique->id)
@@ -193,6 +245,12 @@ class EmploiDuTempsController extends Controller
             ->with('success', 'Emploi du temps supprimé avec succès.');
     }
 
+    /**
+     * Exporte un emploi du temps en PDF
+     *
+     * @param Request $request Les paramètres d'export
+     * @return \Barryvdh\DomPDF\PDF
+     */
     public function exportPdf(Request $request)
     {
         $request->validate([
@@ -202,8 +260,9 @@ class EmploiDuTempsController extends Controller
 
         $filiere = Filiere::find($request->filiere_id);
         $niveau = Niveau::find($request->niveau_id);
-        
-        $creneaux = EmploiDuTemps::with(['matiere', 'enseignant'])
+
+        // Récupère les créneaux pour la filière et niveau spécifiés
+        $creneaux = EmploiDuTemps::with(['matiere', 'enseignant', 'salle'])
             ->whereHas('anneeAcademique', fn($q) => $q->where('est_actuelle', true))
             ->where('filiere_id', $request->filiere_id)
             ->where('niveau_id', $request->niveau_id)
@@ -211,11 +270,12 @@ class EmploiDuTempsController extends Controller
             ->orderBy('heure_debut')
             ->get();
 
+        // Groupe les créneaux par horaire pour l'affichage dans le PDF
         $horaires = $creneaux->groupBy(function($item) {
             return $item->heure_debut->format('H:i') . '-' . $item->heure_fin->format('H:i');
         });
 
-        // Générer automatiquement le message d'avis
+        // Génère automatiquement le message d'avis avec les dates de la semaine
         $premierCreneau = $creneaux->first();
         $message = null;
         if ($premierCreneau && $premierCreneau->date_debut_semaine && $premierCreneau->date_fin_semaine) {
@@ -223,7 +283,8 @@ class EmploiDuTempsController extends Controller
             $dateFin = \Carbon\Carbon::parse($premierCreneau->date_fin_semaine)->format('d M Y');
             $message = "Il est porté à la connaissance des étudiants en {$filiere->nom} - {$niveau->nom} que les cours de la semaine du {$dateDebut} au {$dateFin} se dérouleront provisoirement comme indiqué ci-dessous.";
         }
-        
+
+        // Génère et télécharge le PDF
         $pdf = PDF::loadView('emplois-du-temps.pdf', compact('creneaux', 'horaires', 'filiere', 'niveau', 'message'));
         return $pdf->download("emploi-du-temps-{$filiere->nom}-{$niveau->nom}.pdf");
     }

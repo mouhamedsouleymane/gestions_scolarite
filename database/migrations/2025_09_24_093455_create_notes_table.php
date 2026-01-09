@@ -23,7 +23,9 @@ return new class extends Migration
             $table->foreignId('annee_academique_id')->constrained()->onDelete('cascade');
 
             // Données de la note
-            $table->decimal('note', 4, 2)->default(0); // Note sur 20
+            $table->decimal('note_evaluation', 4, 2)->nullable();
+            $table->decimal('note_examen', 4, 2)->nullable();
+            $table->decimal('moyenne', 4, 2)->nullable();
             $table->decimal('coefficient', 3, 1)->default(1);
             $table->text('appreciation')->nullable();
             $table->enum('statut', ['saisie', 'valide', 'publie'])->default('saisie');
